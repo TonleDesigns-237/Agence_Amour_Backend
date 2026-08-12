@@ -5,7 +5,7 @@
   "main": "server.ts",
   "scripts": {
     "build": "tsc --project tsconfig.json",
-    "start": "npm run build && PORT=10000 node dist/server.js",
+    "start": "PORT=10000 npm run build && PORT=10000 node dist/server.js",
     "dev": "tsx watch server.ts",
     "serve": "node dist/server.js",
     "seed": "tsx scripts/seed-admin.ts"
