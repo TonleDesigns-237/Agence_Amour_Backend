@@ -48,7 +48,12 @@ app.use(express.json());
 app.use(cookieParser());
 
 mongoose
-  .connect(process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/agence-amour")
+  .connect(
+    process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/agence-amour",
+    {
+      serverSelectionTimeoutMS: 30000, // Wait 30 seconds for the first connection to establish
+    },
+  )
   .then(() => console.log("Connected to MongoDB"))
   .catch((err) => console.error("MongoDB connection error:", err));
 
