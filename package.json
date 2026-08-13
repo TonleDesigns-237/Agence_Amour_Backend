@@ -4,7 +4,7 @@
   "description": "Express API for Love Agency",
   "main": "server.ts",
   "scripts": {
-    "build": "npm install && tsc --project tsconfig.json",
+    "build": "tsc --project tsconfig.json",
     "start": "node dist/server.js",
     "dev": "tsx watch server.ts",
     "serve": "node dist/server.js",
