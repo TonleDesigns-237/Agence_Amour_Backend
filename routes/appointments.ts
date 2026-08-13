@@ -39,7 +39,7 @@ appointmentRouter.post("/", async (req: Request, res: Response) => {
     // Use provided date or suggest one
     const appointmentDate = date
       ? new Date(date)
-      : suggestAppointmentDate(registration.createdAt);
+      : suggestAppointmentDate(registration._id.getTimestamp());
     const appointmentTime = time || "10:00";
 
     const appointment = new Appointment({
