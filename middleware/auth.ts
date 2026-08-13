@@ -7,6 +7,12 @@ export interface AuthenticatedRequest extends Request {
     id: string;
     clearanceLevel: number;
   };
+  body: any;
+  params: any;
+  headers: any;
+  cookies: any;
+  file?: any;
+  files?: any;
 }
 
 // Guard 1: Verify the user has a valid login token (JWT)
@@ -23,7 +29,10 @@ export const authenticateJWT = (
     jwt.verify(
       token,
       process.env.JWT_SECRET || "fallback_secret",
-      (err, decoded) => {
+      (
+        err: jwt.VerifyErrors | null,
+        decoded: string | jwt.JwtPayload | undefined,
+      ) => {
         if (err) {
           res.status(403).json({ error: "Invalid or expired security token." });
           return;

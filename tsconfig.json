@@ -2,7 +2,7 @@
   "compilerOptions": {
     "target": "ES2022",
     "module": "commonjs",
-    "lib": ["ES2022", "dom"] /* Added "dom" here */,
+    "lib": ["ES2022", "dom"],
     "outDir": "./dist",
     "rootDir": ".",
     "strict": true,
@@ -10,8 +10,9 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
-    "sourceMap": true
+    "sourceMap": true,
+    "types": ["node", "express"] /* <--- ADD THIS LINE */
   },
-  "include": ["../**/*"],
+  "include": ["**/*"],
   "exclude": ["node_modules", "dist", "uploads"]
 }
