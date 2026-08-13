@@ -4,8 +4,8 @@
   "description": "Express API for Love Agency",
   "main": "server.ts",
   "scripts": {
-    "build": "tsc --project tsconfig.json",
-    "start": "PORT=10000 npm run build && PORT=10000 node dist/server.js",
+    "build": "npm install && tsc --project tsconfig.json",
+    "start": "node dist/server.js",
     "dev": "tsx watch server.ts",
     "serve": "node dist/server.js",
     "seed": "tsx scripts/seed-admin.ts"
