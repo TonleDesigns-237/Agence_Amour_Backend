@@ -29,15 +29,7 @@ const allowedOrigins = [
 // 2. CORS configuration dynamically matching your frontend applications
 app.use(
   cors({
-    origin: (origin, callback) => {
-      // Allow requests with no origin (like mobile apps or curl)
-      if (!origin) return callback(null, true);
-      if (allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      } else {
-        return callback(new Error("Not allowed by CORS"));
-      }
-    },
+    origin: true, // Allows ALL origins for testing! Change this back later.
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
@@ -48,12 +40,7 @@ app.use(express.json());
 app.use(cookieParser());
 
 mongoose
-  .connect(
-    process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/agence-amour",
-    {
-      serverSelectionTimeoutMS: 30000, // Wait 30 seconds for the first connection to establish
-    },
-  )
+  .connect(process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/agence-amour")
   .then(() => console.log("Connected to MongoDB"))
   .catch((err) => console.error("MongoDB connection error:", err));
 
