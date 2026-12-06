@@ -13,3 +13,5 @@ seed-deploy.zip
 /dist/
 /node_modules/
 /uploads/
+
+.DS_Store
