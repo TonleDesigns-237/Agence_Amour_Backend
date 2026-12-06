@@ -5,17 +5,13 @@ import {
   requireClearance,
   AuthenticatedRequest,
 } from "../middleware/auth";
-import { sendRegistrationNotification } from "../services/mailer"; // Direct import
+import { sendRegistrationReviewedEmail } from "../services/mailer";
 
 const registrationsRouter: Router = express.Router();
 
-// All routes require Level 2 or 1 clearance
 registrationsRouter.use(authenticateJWT);
 registrationsRouter.use(requireClearance(2));
 
-// ==========================================
-// 1. GET ALL: List all registrations (newest first)
-// ==========================================
 registrationsRouter.get(
   "/",
   async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
@@ -29,9 +25,6 @@ registrationsRouter.get(
   },
 );
 
-// ==========================================
-// 2. GET BY ID: Fetch a single registration
-// ==========================================
 registrationsRouter.get(
   "/:id",
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
@@ -49,9 +42,6 @@ registrationsRouter.get(
   },
 );
 
-// ==========================================
-// 3. PUT (UPDATE): Update a registration & Send email (Not Blocking)
-// ==========================================
 registrationsRouter.put(
   "/:id",
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
@@ -67,22 +57,21 @@ registrationsRouter.put(
         return;
       }
 
-      // =============================================
-      // FIRE-AND-FORGET EMAIL (Non-blocking)
-      // We do NOT 'await' this function. The backend
-      // sends the 200 OK response instantly to the user.
-      // =============================================
+      // Fire-and-forget: notify the CLIENT that their registration
+      // has been reviewed. This is a client-facing email, not a staff one.
       try {
-        sendRegistrationNotification(updated.name, updated.email, updated.phone)
+        sendRegistrationReviewedEmail(
+          updated.email,
+          updated.name,
+          updated.phone,
+        )
           .then(() => console.log(`📨 Email sent for ${updated.name}`))
-          .catch((err) =>
+          .catch((err: unknown) =>
             console.error(`❌ Failed to send email for ${updated.name}:`, err),
           );
       } catch (err) {
-        // Catch synchronous errors only
         console.error("Failed to initiate email sending", err);
       }
-      // =============================================
 
       res.json(updated);
     } catch (err: unknown) {
@@ -92,9 +81,6 @@ registrationsRouter.put(
   },
 );
 
-// ==========================================
-// 4. DELETE: Remove a registration completely
-// ==========================================
 registrationsRouter.delete(
   "/:id",
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {

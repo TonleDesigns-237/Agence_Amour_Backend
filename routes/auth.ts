@@ -16,7 +16,6 @@ authRouter.post(
       return;
     }
 
-    // select('+password') overrides the select:false on the schema
     const user = await User.findOne({ username }).select("+password");
     if (!user) {
       res.status(401).json({ error: "Invalid credentials." });
@@ -28,14 +27,18 @@ authRouter.post(
       res.status(401).json({ error: "Invalid credentials." });
       return;
     }
-    // Short-lived access token (15 minutes)
+
+    // ✅ Include permissions in the token so guards can check them.
     const accessToken = jwt.sign(
-      { id: user._id, clearanceLevel: user.clearanceLevel },
+      {
+        id: user._id,
+        clearanceLevel: user.clearanceLevel,
+        permissions: user.permissions || [],
+      },
       process.env.JWT_SECRET || "fallback_secret",
       { expiresIn: "15m" },
     );
 
-    // Long-lived refresh token (7 days) stored in HttpOnly cookie
     const refreshToken = jwt.sign(
       { id: user._id },
       process.env.JWT_REFRESH_SECRET || "fallback_refresh_secret",
@@ -58,6 +61,7 @@ authRouter.post(
         email: user.email,
         clearanceLevel: user.clearanceLevel,
         permissions: user.permissions,
+        isProtected: user.isProtected,
       },
     });
   },
@@ -86,8 +90,13 @@ authRouter.post(
         return;
       }
 
+      // ✅ Refresh tokens must also carry permissions.
       const accessToken = jwt.sign(
-        { id: user._id, clearanceLevel: user.clearanceLevel },
+        {
+          id: user._id,
+          clearanceLevel: user.clearanceLevel,
+          permissions: user.permissions || [],
+        },
         process.env.JWT_SECRET || "fallback_secret",
         { expiresIn: "15m" },
       );

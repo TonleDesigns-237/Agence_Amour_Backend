@@ -5,3 +5,11 @@ dist/
 .next/
 .DS_StoreO
 
+
+.env
+.env.production
+dist.zip
+seed-deploy.zip
+/dist/
+/node_modules/
+/uploads/

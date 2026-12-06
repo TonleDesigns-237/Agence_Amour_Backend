@@ -17,6 +17,7 @@ export interface IRegistration extends Document {
   passportPhoto: string;
   bodyPhoto: string;
   cv: string;
+  pdfPath?: string;
   paymentStatus: "paid" | "postponed";
   reviewedAt: Date | null;
 }
@@ -26,6 +27,7 @@ const registrationSchema = new Schema<IRegistration>(
     name: { type: String, required: true },
     phone: { type: String, required: true },
     dob: { type: String, required: true },
+    address: { type: String, required: false },
     email: { type: String, required: true },
     profession: { type: String, required: true },
     matrimonialSituation: { type: String, required: true },
@@ -34,9 +36,11 @@ const registrationSchema = new Schema<IRegistration>(
     weight: { type: Number, required: false },
     city: { type: String, required: true },
     religion: { type: String, required: false },
+    personalSummary: { type: String, default: "" },
     passportPhoto: { type: String, required: true },
     bodyPhoto: { type: String, required: true },
     cv: { type: String, required: true },
+    pdfPath: { type: String, required: false },
     paymentStatus: {
       type: String,
       enum: ["paid", "postponed"],

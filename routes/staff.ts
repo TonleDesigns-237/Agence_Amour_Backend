@@ -12,6 +12,24 @@ const staffRouter: Router = express.Router();
 staffRouter.use(authenticateJWT);
 staffRouter.use(requireClearance(1));
 
+// ✅ The list of valid permission keys the API will accept.
+const VALID_PERMISSIONS = [
+  "home",
+  "articles",
+  "staff",
+  "backups",
+  "inbox",
+  "registrations",
+  "appointments",
+];
+
+function sanitizePermissions(raw: any): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (p) => typeof p === "string" && VALID_PERMISSIONS.includes(p),
+  );
+}
+
 // List all staff members
 staffRouter.get(
   "/",
@@ -34,17 +52,20 @@ staffRouter.post(
       return;
     }
 
+    const level = Number(clearanceLevel) || 3;
+
+    // Admins implicitly have everything; store an empty list for them.
+    const safePermissions = level === 1 ? [] : sanitizePermissions(permissions);
+
     const newUser = new User({
       username,
       email,
       password,
-      clearanceLevel,
-      permissions,
+      clearanceLevel: level,
+      permissions: safePermissions,
     });
     const saved = await newUser.save();
 
-    // 🟢 FIX: Turn it into a plain object and destructure 'password' out of it.
-    // TypeScript is perfectly happy with this syntax and automatically types the rest.
     const result = saved.toObject();
     const { password: _removedPassword, ...safeResult } = result;
 
@@ -56,18 +77,37 @@ staffRouter.post(
 staffRouter.put(
   "/:id",
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
-    const { username, email, clearanceLevel, permissions } = req.body;
-
-    const updated = await User.findByIdAndUpdate(
-      req.params.id,
-      { username, email, clearanceLevel, permissions },
-      { new: true, select: "-password" },
-    );
-
-    if (!updated) {
+    const target = await User.findById(req.params.id);
+    if (!target) {
       res.status(404).json({ error: "Staff member not found." });
       return;
     }
+
+    // 🚫 Protected accounts cannot be modified via the API.
+    if (target.isProtected) {
+      res.status(403).json({
+        error: "This account is protected and cannot be modified.",
+      });
+      return;
+    }
+
+    const { username, email, clearanceLevel, permissions } = req.body;
+    const level = Number(clearanceLevel) || target.clearanceLevel;
+
+    // Admins always carry an empty permission list.
+    const safePermissions = level === 1 ? [] : sanitizePermissions(permissions);
+
+    const updated = await User.findByIdAndUpdate(
+      req.params.id,
+      {
+        username,
+        email,
+        clearanceLevel: level,
+        permissions: safePermissions,
+      },
+      { new: true, select: "-password" },
+    );
+
     res.json(updated);
   },
 );

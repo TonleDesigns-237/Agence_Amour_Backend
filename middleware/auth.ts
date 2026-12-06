@@ -1,11 +1,11 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 
-// Extend Express Request interface to hold decrypted user metadata safely
 export interface AuthenticatedRequest extends Request {
   user?: {
     id: string;
     clearanceLevel: number;
+    permissions: string[];
   };
   body: any;
   params: any;
@@ -15,7 +15,6 @@ export interface AuthenticatedRequest extends Request {
   files?: any;
 }
 
-// Guard 1: Verify the user has a valid login token (JWT)
 export const authenticateJWT = (
   req: AuthenticatedRequest,
   res: Response,
@@ -37,8 +36,12 @@ export const authenticateJWT = (
           res.status(403).json({ error: "Invalid or expired security token." });
           return;
         }
-        req.user = decoded as { id: string; clearanceLevel: number };
-        next(); // Pass control to the next handler
+        req.user = decoded as {
+          id: string;
+          clearanceLevel: number;
+          permissions: string[];
+        };
+        next();
       },
     );
   } else {
@@ -48,7 +51,6 @@ export const authenticateJWT = (
   }
 };
 
-// Guard 2: Verify user clearance is high enough (Level 1 or 2)
 export const requireClearance = (minimumClearanceRequired: number) => {
   return (
     req: AuthenticatedRequest,
@@ -60,12 +62,40 @@ export const requireClearance = (minimumClearanceRequired: number) => {
       return;
     }
 
-    // Clearance logic: 1 is Admin, 2 is Specialized Staff, 3 is Read-Only
     if (req.user.clearanceLevel <= minimumClearanceRequired) {
-      next(); // Passed verification!
+      next();
     } else {
       res.status(403).json({
         error: `Access Denied. This operation requires clearance level ${minimumClearanceRequired} or higher.`,
+      });
+    }
+  };
+};
+
+// ✅ NEW: Gate a route by page permission.
+// Level 1 (Admin) bypasses this check entirely.
+export const requirePermission = (permissionKey: string) => {
+  return (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction,
+  ): void => {
+    if (!req.user) {
+      res.status(401).json({ error: "Authentication required." });
+      return;
+    }
+
+    if (req.user.clearanceLevel === 1) {
+      next();
+      return;
+    }
+
+    const perms = req.user.permissions || [];
+    if (perms.includes(permissionKey)) {
+      next();
+    } else {
+      res.status(403).json({
+        error: `Access Denied. You do not have permission for "${permissionKey}".`,
       });
     }
   };

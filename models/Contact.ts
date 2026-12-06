@@ -3,50 +3,26 @@ import { Schema, model, Document } from "mongoose";
 export interface IContact extends Document {
   name: string;
   email: string;
-  phone: string; // Strictly typed
-  title: string; // New required message title field
+  phone: string;
+  title: string;
   message: string;
   status: "unread" | "read";
+  pdfPath?: string; // ✅ NEW: Stores the PDF path
   createdAt?: Date;
   updatedAt?: Date;
 }
 
 const contactSchema = new Schema(
   {
-    name: {
-      type: String,
-      required: true,
-      trim: true,
-    },
-    email: {
-      type: String,
-      required: true,
-      lowercase: true,
-      trim: true,
-    },
-    phone: {
-      type: String,
-      required: true, // Now strictly required matching your cellular form input
-      trim: true,
-    },
-    title: {
-      type: String,
-      required: true, // Message title is now a validation requirement
-      trim: true,
-    },
-    message: {
-      type: String,
-      required: true,
-    },
-    status: {
-      type: String,
-      enum: ["unread", "read"],
-      default: "unread",
-    },
+    name: { type: String, required: true, trim: true },
+    email: { type: String, required: true, lowercase: true, trim: true },
+    phone: { type: String, required: true, trim: true },
+    title: { type: String, required: true, trim: true },
+    message: { type: String, required: true },
+    status: { type: String, enum: ["unread", "read"], default: "unread" },
+    pdfPath: { type: String, required: false }, // ✅ NEW
   },
-  {
-    timestamps: true, // Automatically manages createdAt and updatedAt
-  },
+  { timestamps: true },
 );
 
 const Contact = model("Contact", contactSchema);

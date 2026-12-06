@@ -1,13 +1,22 @@
 import { Schema, model, Document } from "mongoose";
 import bcryptjs from "bcryptjs";
 
-// Define the shape of a User document
+// Valid permission keys — must match the dashboard's page slugs.
+export type PermissionKey =
+  | "home"
+  | "articles"
+  | "staff"
+  | "backups"
+  | "inbox"
+  | "registrations"
+  | "appointments";
+
 export interface IUser extends Document {
   username: string;
   email: string;
   password: string;
   clearanceLevel: 1 | 2 | 3;
-  permissions: string[];
+  permissions: PermissionKey[];
   isProtected: boolean;
   comparePassword(candidatePassword: string): Promise<boolean>;
 }
@@ -51,13 +60,11 @@ const userSchema = new Schema<IUser>(
   },
 );
 
-// Hash password before saving to database
 userSchema.pre("save", async function () {
   if (!this.isModified("password")) return;
   this.password = await bcryptjs.hash(this.password, 12);
 });
 
-// Compare a login attempt against the stored hash
 userSchema.methods.comparePassword = async function (
   candidatePassword: string,
 ): Promise<boolean> {
