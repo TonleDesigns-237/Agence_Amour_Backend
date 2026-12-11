@@ -1,11 +1,15 @@
 import express, { Response, Router } from "express";
-import jwt from "jsonwebtoken";
 import User from "../models/User";
+import { env } from "../config/env";
 import { authenticateJWT, AuthenticatedRequest } from "../middleware/auth";
+import {
+  signAccessToken,
+  signRefreshToken,
+  verifyRefreshToken,
+} from "../security/tokens";
 
 const authRouter: Router = express.Router();
 
-// POST /login - verify credentials and issue tokens
 authRouter.post(
   "/login",
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
@@ -28,26 +32,17 @@ authRouter.post(
       return;
     }
 
-    // ✅ Include permissions in the token so guards can check them.
-    const accessToken = jwt.sign(
-      {
-        id: user._id,
-        clearanceLevel: user.clearanceLevel,
-        permissions: user.permissions || [],
-      },
-      process.env.JWT_SECRET || "fallback_secret",
-      { expiresIn: "15m" },
-    );
-
-    const refreshToken = jwt.sign(
-      { id: user._id },
-      process.env.JWT_REFRESH_SECRET || "fallback_refresh_secret",
-      { expiresIn: "7d" },
-    );
+    const userId = user._id.toString();
+    const accessToken = signAccessToken({
+      id: userId,
+      clearanceLevel: user.clearanceLevel,
+      permissions: user.permissions || [],
+    });
+    const refreshToken = signRefreshToken(userId);
 
     res.cookie("refreshToken", refreshToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: env.isProduction,
       sameSite: "lax",
       maxAge: 7 * 24 * 60 * 60 * 1000,
       path: "/",
@@ -67,7 +62,6 @@ authRouter.post(
   },
 );
 
-// POST /refresh - silently renew an expired access token
 authRouter.post(
   "/refresh",
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
@@ -79,27 +73,18 @@ authRouter.post(
     }
 
     try {
-      const decoded = jwt.verify(
-        refreshToken,
-        process.env.JWT_REFRESH_SECRET || "fallback_refresh_secret",
-      ) as { id: string };
-
+      const decoded = verifyRefreshToken(refreshToken);
       const user = await User.findById(decoded.id);
       if (!user) {
         res.status(401).json({ error: "User not found." });
         return;
       }
 
-      // ✅ Refresh tokens must also carry permissions.
-      const accessToken = jwt.sign(
-        {
-          id: user._id,
-          clearanceLevel: user.clearanceLevel,
-          permissions: user.permissions || [],
-        },
-        process.env.JWT_SECRET || "fallback_secret",
-        { expiresIn: "15m" },
-      );
+      const accessToken = signAccessToken({
+        id: user._id.toString(),
+        clearanceLevel: user.clearanceLevel,
+        permissions: user.permissions || [],
+      });
 
       res.json({ accessToken });
     } catch {
@@ -108,7 +93,6 @@ authRouter.post(
   },
 );
 
-// POST /logout - clear the refresh token cookie
 authRouter.post(
   "/logout",
   (_req: AuthenticatedRequest, res: Response): void => {
@@ -117,7 +101,6 @@ authRouter.post(
   },
 );
 
-// GET /me - return the current authenticated staff member's info
 authRouter.get(
   "/me",
   authenticateJWT,

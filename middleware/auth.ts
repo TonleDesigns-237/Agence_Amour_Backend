@@ -1,18 +1,11 @@
 import { Request, Response, NextFunction } from "express";
-import jwt from "jsonwebtoken";
+import {
+  AccessTokenClaims,
+  verifyAccessToken,
+} from "../security/tokens";
 
 export interface AuthenticatedRequest extends Request {
-  user?: {
-    id: string;
-    clearanceLevel: number;
-    permissions: string[];
-  };
-  body: any;
-  params: any;
-  headers: any;
-  cookies: any;
-  file?: any;
-  files?: any;
+  user?: AccessTokenClaims;
 }
 
 export const authenticateJWT = (
@@ -22,32 +15,26 @@ export const authenticateJWT = (
 ): void => {
   const authHeader = req.headers.authorization;
 
-  if (authHeader && authHeader.startsWith("Bearer ")) {
-    const token = authHeader.split(" ")[1];
-
-    jwt.verify(
-      token,
-      process.env.JWT_SECRET || "fallback_secret",
-      (
-        err: jwt.VerifyErrors | null,
-        decoded: string | jwt.JwtPayload | undefined,
-      ) => {
-        if (err) {
-          res.status(403).json({ error: "Invalid or expired security token." });
-          return;
-        }
-        req.user = decoded as {
-          id: string;
-          clearanceLevel: number;
-          permissions: string[];
-        };
-        next();
-      },
-    );
-  } else {
+  if (!authHeader?.startsWith("Bearer ")) {
     res
       .status(401)
       .json({ error: "Authentication token required. Staff only." });
+    return;
+  }
+
+  const token = authHeader.slice("Bearer ".length).trim();
+  if (!token) {
+    res
+      .status(401)
+      .json({ error: "Authentication token required. Staff only." });
+    return;
+  }
+
+  try {
+    req.user = verifyAccessToken(token);
+    next();
+  } catch {
+    res.status(403).json({ error: "Invalid or expired security token." });
   }
 };
 
@@ -72,8 +59,6 @@ export const requireClearance = (minimumClearanceRequired: number) => {
   };
 };
 
-// ✅ NEW: Gate a route by page permission.
-// Level 1 (Admin) bypasses this check entirely.
 export const requirePermission = (permissionKey: string) => {
   return (
     req: AuthenticatedRequest,
@@ -90,8 +75,7 @@ export const requirePermission = (permissionKey: string) => {
       return;
     }
 
-    const perms = req.user.permissions || [];
-    if (perms.includes(permissionKey)) {
+    if (req.user.permissions.includes(permissionKey)) {
       next();
     } else {
       res.status(403).json({

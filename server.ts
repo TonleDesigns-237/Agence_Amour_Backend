@@ -1,9 +1,14 @@
 import express from "express";
+import helmet from "helmet";
 import mongoose from "mongoose";
 import cors from "cors";
 import cookieParser from "cookie-parser";
-import dotenv from "dotenv";
-import path from "path";
+import { env } from "./config/env";
+import {
+  apiLimiter,
+  authLimiter,
+  publicSubmissionLimiter,
+} from "./security/rate-limits";
 import articlesRouter from "./routes/article";
 import authRouter from "./routes/auth";
 import staffRouter from "./routes/staff";
@@ -19,23 +24,29 @@ import {
 } from "./middleware/auth";
 import statsRouter from "./routes/stats";
 
-dotenv.config();
-
 const app = express();
 
-const PORT = Number(process.env.PORT || 4000);
-const isProd = process.env.NODE_ENV === "production";
+// Trust only the deployment's first reverse proxy before reading client IPs.
+if (env.isProduction) {
+  app.set("trust proxy", 1);
+}
 
-/* ──────────────────────────────────────────────────────────────
-   CORS — whitelist only
-   ────────────────────────────────────────────────────────────── */
+// Harden API responses without applying a browser page policy to JSON routes.
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    strictTransportSecurity: env.isProduction,
+  }),
+);
+
+// Reject excessive API traffic before parsing request bodies.
+app.use("/api", apiLimiter);
+
 const allowedOrigins = [
-  process.env.FRONTEND_URL,
-  process.env.DASHBOARD_URL,
-  process.env.FRONTEND_URL
-    ? process.env.FRONTEND_URL.replace("https://", "https://www.")
-    : undefined,
-  ...(isProd
+  env.frontendUrl,
+  env.dashboardUrl,
+  env.frontendUrl?.replace("https://", "https://www."),
+  ...(env.isProduction
     ? []
     : [
         "http://localhost:3000",
@@ -50,7 +61,7 @@ app.use(
     origin: (origin, callback) => {
       if (!origin) return callback(null, true);
       if (allowedOrigins.includes(origin)) return callback(null, true);
-      if (!isProd) return callback(null, true);
+      if (!env.isProduction) return callback(null, true);
       return callback(new Error(`CORS blocked: ${origin}`));
     },
     credentials: true,
@@ -64,57 +75,41 @@ app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true, limit: "2mb" }));
 app.use(cookieParser());
 
-if (isProd) {
-  app.set("trust proxy", 1);
-}
-
-/* ──────────────────────────────────────────────────────────────
-   MongoDB
-   ────────────────────────────────────────────────────────────── */
-const MONGODB_URI =
-  process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/agence-amour";
-
 mongoose.set("strictQuery", true);
 mongoose.connection.on("connected", () => {
-  console.log("🟢 Mongoose event: connected");
+  console.log("Mongoose event: connected");
 });
 mongoose.connection.on("error", (err) => {
-  console.error("🔴 Mongoose event: error", err);
+  console.error("Mongoose event: error", err);
 });
 mongoose.connection.on("disconnected", () => {
-  console.warn("🟡 Mongoose event: disconnected");
+  console.warn("Mongoose event: disconnected");
 });
 
 mongoose
-  .connect(MONGODB_URI, {
+  .connect(env.mongoUri, {
     serverSelectionTimeoutMS: 10000,
     socketTimeoutMS: 45000,
     connectTimeoutMS: 10000,
   })
-  .then(() => console.log("✅ Connected to MongoDB on VPS"))
+  .then(() => console.log("Connected to MongoDB"))
   .catch((err) => {
-    console.error("❌ MongoDB connection error:");
+    console.error("MongoDB connection error:");
     console.error("Name:", err.name);
     console.error("Message:", err.message);
-    if (isProd) process.exit(1);
+    if (env.isProduction) process.exit(1);
   });
 
-/* ──────────────────────────────────────────────────────────────
-   Health check
-   ────────────────────────────────────────────────────────────── */
 app.get("/health", (_req, res) => {
   res.json({
     status: "ok",
-    env: process.env.NODE_ENV || "development",
+    env: env.nodeEnv,
     uptime: process.uptime(),
     dbState: mongoose.connection.readyState,
   });
 });
 
-/* ──────────────────────────────────────────────────────────────
-   Routes
-   ────────────────────────────────────────────────────────────── */
-app.use("/api/auth", authRouter);
+app.use("/api/auth", authLimiter, authRouter);
 
 app.use(
   "/api/articles",
@@ -132,7 +127,7 @@ app.use(
   backupRouter,
 );
 
-app.use("/api/public", publicRouter);
+app.use("/api/public", publicSubmissionLimiter, publicRouter);
 
 app.use(
   "/api/contacts",
@@ -157,27 +152,10 @@ app.use(
 
 app.use("/api/stats", authenticateJWT, requirePermission("home"), statsRouter);
 
-/* ──────────────────────────────────────────────────────────────
-   Static uploads
-   ────────────────────────────────────────────────────────────── */
-app.use(
-  "/uploads",
-  express.static(path.join(process.cwd(), "uploads"), {
-    maxAge: "7d",
-    fallthrough: true,
-  }),
-);
-
-/* ──────────────────────────────────────────────────────────────
-   404 for unknown API routes
-   ────────────────────────────────────────────────────────────── */
 app.use((req, res) => {
   res.status(404).json({ error: "Not found", path: req.originalUrl });
 });
 
-/* ──────────────────────────────────────────────────────────────
-   Global Error Handler
-   ────────────────────────────────────────────────────────────── */
 app.use(
   (
     err: any,
@@ -185,29 +163,22 @@ app.use(
     res: express.Response,
     _next: express.NextFunction,
   ) => {
-    console.error("🔴 EXPRESS ERROR HANDLER:");
-    console.error(err);
+    console.error("Express error:", err);
     const status = err.status || err.statusCode || 500;
     res.status(status).json({
       error: err.message || "Internal server error",
       name: err.name,
-      stack: isProd ? undefined : err.stack,
+      stack: env.isProduction ? undefined : err.stack,
     });
   },
 );
 
-/* ──────────────────────────────────────────────────────────────
-   Listen
-   ────────────────────────────────────────────────────────────── */
-const server = app.listen(PORT, "0.0.0.0", () => {
+const server = app.listen(env.port, "0.0.0.0", () => {
   console.log(
-    `🚀 Server running on http://0.0.0.0:${PORT} (${isProd ? "production" : "development"})`,
+    `Server running on http://0.0.0.0:${env.port} (${env.nodeEnv})`,
   );
 });
 
-/* ──────────────────────────────────────────────────────────────
-   Graceful shutdown
-   ────────────────────────────────────────────────────────────── */
 const shutdown = (signal: string) => {
   console.log(`${signal} received, shutting down gracefully...`);
   server.close(() => {
