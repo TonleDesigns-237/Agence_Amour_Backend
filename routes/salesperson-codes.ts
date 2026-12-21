@@ -1,13 +1,10 @@
 import express, { Response, Router } from "express";
-import { randomBytes } from "node:crypto";
 import SalespersonCode from "../models/SalespersonCode";
+import Registration from "../models/Registration";
+import { nextSalespersonCode } from "../services/codes";
 import { AuthenticatedRequest } from "../middleware/auth";
 
 const salespersonCodesRouter: Router = express.Router();
-
-function generateCode(): string {
-  return `AMOR-${randomBytes(4).toString("hex").toUpperCase()}`;
-}
 
 function isDuplicateKey(error: unknown): boolean {
   return (
@@ -40,7 +37,7 @@ salespersonCodesRouter.post(
     for (let attempt = 0; attempt < 5; attempt += 1) {
       try {
         const created = await SalespersonCode.create({
-          code: generateCode(),
+          code: await nextSalespersonCode(),
           salespersonName,
           active: true,
         });
@@ -56,6 +53,35 @@ salespersonCodesRouter.post(
     }
 
     res.status(503).json({ error: "Could not allocate a unique code. Try again." });
+  },
+);
+
+salespersonCodesRouter.delete(
+  "/:id",
+  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const item = await SalespersonCode.findById(req.params.id);
+      if (!item) {
+        res.status(404).json({ error: "Salesperson code not found." });
+        return;
+      }
+      const customers = await Registration.countDocuments({ salespersonCode: item.code });
+      if (customers > 0) {
+        item.active = false;
+        await item.save();
+        res.json({ action: "deactivated", customers, code: item });
+        return;
+      }
+      await item.deleteOne();
+      res.json({ action: "deleted", customers: 0, code: item.code });
+    } catch (error) {
+      if (error instanceof Error && error.name === "CastError") {
+        res.status(404).json({ error: "Salesperson code not found." });
+        return;
+      }
+      console.error("Salesperson code deletion failed:", error);
+      res.status(500).json({ error: "Failed to delete salesperson code." });
+    }
   },
 );
 

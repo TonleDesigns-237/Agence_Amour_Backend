@@ -10,7 +10,7 @@ export interface ISalespersonCode extends Document {
 
 const salespersonCodeSchema = new Schema<ISalespersonCode>(
   {
-    code: { type: String, required: true, trim: true, uppercase: true },
+    code: { type: String, required: true, trim: true, uppercase: true, match: /^AMOR-\d{4,}$/ },
     salespersonName: { type: String, required: true, trim: true, maxlength: 120 },
     active: { type: Boolean, default: true },
   },

@@ -170,6 +170,9 @@ export async function generateRegistrationPDF(
     drawKV(doc, "Full Name", registration.name);
     drawKV(doc, "Email", registration.email);
     drawKV(doc, "Phone", registration.phone);
+    drawKV(doc, "Customer Code", registration.customerCode || "N/A");
+    drawKV(doc, "Salesperson", registration.salespersonName || "N/A");
+    drawKV(doc, "Salesperson Code", registration.salespersonCode || "N/A");
     drawKV(doc, "Date of Birth", registration.dob);
     drawKV(doc, "City", registration.city);
     drawKV(doc, "Profession", registration.profession);

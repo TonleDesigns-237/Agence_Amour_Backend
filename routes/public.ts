@@ -7,6 +7,7 @@ import Article from "../models/Article";
 import Contact from "../models/Contact";
 import Registration from "../models/Registration";
 import SalespersonCode from "../models/SalespersonCode";
+import { nextCustomerCode } from "../services/codes";
 import { sendClientConfirmation, sendStaffNotification } from "../services/mailer";
 import { generateContactPDF, generateRegistrationPDF } from "../services/pdfGenerator";
 
@@ -220,6 +221,7 @@ publicRouter.post(
         paymentProof: cleanRelativePath(paymentProof.path),
         salespersonCode: assignment.code,
         salespersonName: assignment.salespersonName,
+        customerCode: await nextCustomerCode(assignment.code),
       });
 
       res.status(201).json(registration);
@@ -245,7 +247,7 @@ publicRouter.post(
           await sendStaffNotification(
             registrationsEmail(),
             `New Pre-Registration: ${registration.name}`,
-            `Assigned to ${registration.salespersonName} with ${registration.salespersonCode}.`,
+            `Customer ${registration.customerCode}. Assigned to ${registration.salespersonName} with ${registration.salespersonCode}.`,
             [pdfAbsolutePath],
           );
         } catch (error) {

@@ -21,6 +21,7 @@ export interface IRegistration extends Document {
   paymentStatus?: "paid" | "postponed";
   salespersonCode: string;
   salespersonName: string;
+  customerCode?: string;
   paymentProof: string;
   reviewedAt: Date | null;
 }
@@ -47,11 +48,15 @@ const registrationSchema = new Schema<IRegistration>(
     paymentStatus: { type: String, enum: ["paid", "postponed"] },
     salespersonCode: { type: String, required: true, trim: true, uppercase: true },
     salespersonName: { type: String, required: true, trim: true },
+    customerCode: { type: String, trim: true, uppercase: true, match: /^AMOR-\d{4,}-\d{4,}$/ },
     paymentProof: { type: String, required: true },
     reviewedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
 
+registrationSchema.index({ customerCode: 1 }, { unique: true, sparse: true });
+
 const Registration = model<IRegistration>("Registration", registrationSchema);
 export default Registration;
+
