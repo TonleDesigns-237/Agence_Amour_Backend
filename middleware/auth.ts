@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from "express";
+import User from "../models/User";
 import {
   AccessTokenClaims,
   verifyAccessToken,
@@ -8,11 +9,11 @@ export interface AuthenticatedRequest extends Request {
   user?: AccessTokenClaims;
 }
 
-export const authenticateJWT = (
+export const authenticateJWT = async (
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction,
-): void => {
+): Promise<void> => {
   const authHeader = req.headers.authorization;
 
   if (!authHeader?.startsWith("Bearer ")) {
@@ -30,11 +31,29 @@ export const authenticateJWT = (
     return;
   }
 
+  let claims: AccessTokenClaims;
   try {
-    req.user = verifyAccessToken(token);
-    next();
+    claims = verifyAccessToken(token);
   } catch {
     res.status(403).json({ error: "Invalid or expired security token." });
+    return;
+  }
+
+  try {
+    const currentUser = await User.findById(claims.id);
+    if (!currentUser) {
+      res.status(403).json({ error: "Staff credential is no longer active." });
+      return;
+    }
+
+    req.user = {
+      id: currentUser._id.toString(),
+      clearanceLevel: currentUser.clearanceLevel,
+      permissions: currentUser.permissions || [],
+    };
+    next();
+  } catch (error) {
+    next(error);
   }
 };
 
@@ -59,6 +78,9 @@ export const requireClearance = (minimumClearanceRequired: number) => {
   };
 };
 
+const LEVEL_ONE_ONLY_TABS = new Set(["staff", "backups"]);
+const READ_METHODS = new Set(["GET", "HEAD"]);
+
 export const requirePermission = (permissionKey: string) => {
   return (
     req: AuthenticatedRequest,
@@ -75,12 +97,28 @@ export const requirePermission = (permissionKey: string) => {
       return;
     }
 
-    if (req.user.permissions.includes(permissionKey)) {
-      next();
-    } else {
+    if (LEVEL_ONE_ONLY_TABS.has(permissionKey)) {
+      res.status(403).json({ error: "This tab requires clearance level 1." });
+      return;
+    }
+
+    if (!req.user.permissions.includes(permissionKey)) {
       res.status(403).json({
         error: `Access Denied. You do not have permission for "${permissionKey}".`,
       });
+      return;
     }
+
+    if (
+      req.user.clearanceLevel === 3 &&
+      !READ_METHODS.has(req.method.toUpperCase())
+    ) {
+      res.status(403).json({
+        error: "Clearance level 3 has read-only access to its assigned tab.",
+      });
+      return;
+    }
+
+    next();
   };
 };

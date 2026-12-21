@@ -1,20 +1,12 @@
-import express, { Response, Router } from "express";
+import express, { Request, Response, Router } from "express";
 import Registration from "../models/Registration";
-import {
-  authenticateJWT,
-  requireClearance,
-  AuthenticatedRequest,
-} from "../middleware/auth";
 import { sendRegistrationReviewedEmail } from "../services/mailer";
 
 const registrationsRouter: Router = express.Router();
 
-registrationsRouter.use(authenticateJWT);
-registrationsRouter.use(requireClearance(2));
-
 registrationsRouter.get(
   "/",
-  async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
+  async (_req: Request, res: Response): Promise<void> => {
     try {
       const registrations = await Registration.find().sort({ createdAt: -1 });
       res.json(registrations);
@@ -27,7 +19,7 @@ registrationsRouter.get(
 
 registrationsRouter.get(
   "/:id",
-  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  async (req: Request, res: Response): Promise<void> => {
     try {
       const registration = await Registration.findById(req.params.id);
       if (!registration) {
@@ -44,7 +36,7 @@ registrationsRouter.get(
 
 registrationsRouter.put(
   "/:id",
-  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  async (req: Request, res: Response): Promise<void> => {
     try {
       const updated = await Registration.findByIdAndUpdate(
         req.params.id,
@@ -57,21 +49,13 @@ registrationsRouter.put(
         return;
       }
 
-      // Fire-and-forget: notify the CLIENT that their registration
-      // has been reviewed. This is a client-facing email, not a staff one.
-      try {
-        sendRegistrationReviewedEmail(
-          updated.email,
-          updated.name,
-          updated.phone,
-        )
-          .then(() => console.log(`📨 Email sent for ${updated.name}`))
-          .catch((err: unknown) =>
-            console.error(`❌ Failed to send email for ${updated.name}:`, err),
-          );
-      } catch (err) {
-        console.error("Failed to initiate email sending", err);
-      }
+      sendRegistrationReviewedEmail(
+        updated.email,
+        updated.name,
+        updated.phone,
+      ).catch((err: unknown) =>
+        console.error(`Failed to send email for ${updated.name}:`, err),
+      );
 
       res.json(updated);
     } catch (err: unknown) {
@@ -83,7 +67,7 @@ registrationsRouter.put(
 
 registrationsRouter.delete(
   "/:id",
-  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  async (req: Request, res: Response): Promise<void> => {
     try {
       const deleted = await Registration.findByIdAndDelete(req.params.id);
       if (!deleted) {

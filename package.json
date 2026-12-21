@@ -7,7 +7,9 @@
     "build": "tsc",
     "start": "npm run build && node dist/server.js",
     "dev": "tsx watch server.ts",
-    "serve": "node dist/server.js"
+    "serve": "node dist/server.js",
+    "owner:bootstrap": "tsx scripts/manage-owner.ts bootstrap",
+    "owner:rotate-password": "tsx scripts/manage-owner.ts rotate-password"
   },
   "keywords": [],
   "type": "commonjs",
