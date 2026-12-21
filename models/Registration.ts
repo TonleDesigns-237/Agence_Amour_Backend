@@ -1,4 +1,4 @@
-import { Schema, model, Document } from "mongoose";
+import { Document, Schema, model } from "mongoose";
 
 export interface IRegistration extends Document {
   name: string;
@@ -18,7 +18,10 @@ export interface IRegistration extends Document {
   bodyPhoto: string;
   cv: string;
   pdfPath?: string;
-  paymentStatus: "paid" | "postponed";
+  paymentStatus?: "paid" | "postponed";
+  salespersonCode: string;
+  salespersonName: string;
+  paymentProof: string;
   reviewedAt: Date | null;
 }
 
@@ -27,25 +30,24 @@ const registrationSchema = new Schema<IRegistration>(
     name: { type: String, required: true },
     phone: { type: String, required: true },
     dob: { type: String, required: true },
-    address: { type: String, required: false },
-    email: { type: String, required: true },
+    address: { type: String, default: "" },
+    email: { type: String, required: true, trim: true, lowercase: true },
     profession: { type: String, required: true },
     matrimonialSituation: { type: String, required: true },
     children: { type: Number, default: 0 },
-    height: { type: Number, required: false },
-    weight: { type: Number, required: false },
+    height: { type: Number, default: 0 },
+    weight: { type: Number, default: 0 },
     city: { type: String, required: true },
-    religion: { type: String, required: false },
+    religion: { type: String, default: "" },
     personalSummary: { type: String, default: "" },
     passportPhoto: { type: String, required: true },
     bodyPhoto: { type: String, required: true },
     cv: { type: String, required: true },
-    pdfPath: { type: String, required: false },
-    paymentStatus: {
-      type: String,
-      enum: ["paid", "postponed"],
-      required: true,
-    },
+    pdfPath: { type: String },
+    paymentStatus: { type: String, enum: ["paid", "postponed"] },
+    salespersonCode: { type: String, required: true, trim: true, uppercase: true },
+    salespersonName: { type: String, required: true, trim: true },
+    paymentProof: { type: String, required: true },
     reviewedAt: { type: Date, default: null },
   },
   { timestamps: true },

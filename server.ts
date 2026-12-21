@@ -12,6 +12,7 @@ import {
 import articlesRouter from "./routes/article";
 import authRouter from "./routes/auth";
 import staffRouter from "./routes/staff";
+import salespersonCodesRouter from "./routes/salesperson-codes";
 import backupRouter from "./routes/backup";
 import publicRouter from "./routes/public";
 import contactsRouter from "./routes/contacts";
@@ -119,6 +120,12 @@ app.use(
 );
 
 app.use("/api/staff", authenticateJWT, requireClearance(1), staffRouter);
+app.use(
+  "/api/salesperson-codes",
+  authenticateJWT,
+  requireClearance(1),
+  salespersonCodesRouter,
+);
 
 app.use(
   "/api/backup",

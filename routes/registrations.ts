@@ -1,4 +1,5 @@
-import express, { Request, Response, Router } from "express";
+import express, { NextFunction, Request, Response, Router } from "express";
+import path from "node:path";
 import Registration from "../models/Registration";
 import { sendRegistrationReviewedEmail } from "../services/mailer";
 
@@ -14,6 +15,22 @@ registrationsRouter.get(
       console.error("Error fetching registrations:", err);
       res.status(500).json({ error: "Failed to retrieve registrations." });
     }
+  },
+);
+
+registrationsRouter.get(
+  "/:id/payment-proof",
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const registration = await Registration.findById(req.params.id);
+    if (!registration?.paymentProof) {
+      res.status(404).json({ error: "Payment proof not found." });
+      return;
+    }
+    res.sendFile(
+      path.basename(registration.paymentProof),
+      { root: path.join(process.cwd(), "uploads"), dotfiles: "deny", cacheControl: false },
+      (error) => { if (error) next(error); },
+    );
   },
 );
 
