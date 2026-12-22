@@ -4,7 +4,7 @@ dotenv.config();
 
 type NodeEnvironment = "development" | "test" | "production";
 type SecretName = "JWT_SECRET" | "JWT_REFRESH_SECRET";
-type ProductionName = "MONGODB_URI" | "FRONTEND_URL" | "DASHBOARD_URL";
+type ProductionName = "MONGODB_URI";
 
 function parseNodeEnvironment(value: string | undefined): NodeEnvironment {
   if (!value) return "development";
@@ -48,8 +48,6 @@ if (jwtSecret === jwtRefreshSecret) {
 
 const productionValues: Record<ProductionName, string | undefined> = {
   MONGODB_URI: readOptional("MONGODB_URI"),
-  FRONTEND_URL: readOptional("FRONTEND_URL"),
-  DASHBOARD_URL: readOptional("DASHBOARD_URL"),
 };
 
 if (nodeEnv === "production") {
@@ -67,8 +65,8 @@ export const env = Object.freeze({
   mongoUri:
     productionValues.MONGODB_URI ??
     "mongodb://127.0.0.1:27017/agence-amour",
-  frontendUrl: productionValues.FRONTEND_URL,
-  dashboardUrl: productionValues.DASHBOARD_URL,
+  frontendUrl: readOptional("FRONTEND_URL") ?? "https://love-agency.com",
+  dashboardUrl: readOptional("DASHBOARD_URL") ?? "https://dashboard.love-agency.com",
   jwtSecret,
   jwtRefreshSecret,
 });
