@@ -13,6 +13,7 @@ import articlesRouter from "./routes/article";
 import authRouter from "./routes/auth";
 import staffRouter from "./routes/staff";
 import salespersonCodesRouter from "./routes/salesperson-codes";
+import adminResetRouter from "./routes/admin-reset";
 import backupRouter from "./routes/backup";
 import publicRouter from "./routes/public";
 import contactsRouter from "./routes/contacts";
@@ -126,6 +127,8 @@ app.use(
   requireClearance(1),
   salespersonCodesRouter,
 );
+
+app.use("/api/admin", authenticateJWT, requireClearance(1), adminResetRouter);
 
 app.use(
   "/api/backup",
